@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Танчики Денди - Pixel Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            font-family: 'Courier New', monospace;
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            margin: 20px auto;
+            border: 6px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+            background: #0f3460;
+        }
+
+        canvas {
+            display: block;
+            background: #0f3460;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            width: 800px;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+        }
+
+        .controls-left, .controls-right {
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-btn {
+            padding: 12px 24px;
+            background: linear-gradient(145deg, #4a5568, #2d3748);
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            color: white;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 120px;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(145deg, #38a169, #2f855a);
+            border-color: #9ae6b4;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            width: 800px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #a0aec0;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #fbbf24;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            border: 4px solid #fbbf24;
+            display: none;
+            z-index: 100;
+            width: 500px;
+        }
+
+        .game-over h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #fbbf24;
+        }
+
+        .game-over p {
+            font-size: 20px;
+            margin-bottom: 30px;
+            color: #e2e8f0;
+        }
+
+        .restart-btn {
+            padding: 15px 40px;
+            background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .restart-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .instructions {
+            width: 800px;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            text-align: center;
+            font-size: 14px;
+            color: #a0aec0;
+        }
+
+        @media (max-width: 850px) {
+            .game-container, .controls, .stats, .instructions {
+                width: 95vw;
+            }
+            
+            .game-container {
+                height: auto;
+                aspect-ratio: 800/600;
+            }
+            
+            canvas {
+                width: 100%;
+                height: 100%;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .controls-left, .controls-right {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="stats">
+        <div class="stat-item">
+            <div class="stat-label">Очки</div>
+            <div class="stat-value" id="score">0</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Жизни</div>
+            <div class="stat-value" id="lives">5</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Уровень</div>
+            <div class="stat-value" id="level">1/5</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">Врагов</div>
+            <div class="stat-value" id="enemies">0</div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="game-over" id="gameOverScreen">
+            <h2 id="gameOverTitle">GAME OVER</h2>
+            <p id="gameOverMessage">Нажмите кнопку ниже, чтобы начать заново</p>
+            <button class="restart-btn" id="restartBtn">ИГРАТЬ СНОВА</button>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="controls-left">
+            <button class="control-btn" id="musicBtn">Музыка: ВКЛ</button>
+            <button class="control-btn" id="pauseBtn">Пауза</button>
+        </div>
+        <div class="controls-right">
+            <button class="control-btn" id="restartGameBtn">Начать заново</button>
+        </div>
+    </div>
+
+    <div class="instructions">
+        Управление: WASD/Стрелки - движение, ПРОБЕЛ - выстрел, R - рестарт, M - музыка, +/- - громкость, P - пауза
+    </div>
+
+    <script>
+        // Константы игры
+        const SCREEN_WIDTH = 800;
+        const SCREEN_HEIGHT = 600;
+        const TILE_SIZE = 32;
+        const TANK_SIZE = 32;
+        const BULLET_SIZE = 8;
+        const FPS = 60;
+
+        // Цвета в стиле денди
+        const COLORS = {
+            'black': [0, 0, 0],
+            'white': [255, 255, 255],
+            'red': [180, 50, 50],
+            'green': [50, 180, 50],
+            'blue': [50, 100, 200],
+            'yellow': [220, 220, 50],
+            'grey': [100, 100, 100],
+            'dark_green': [30, 100, 30],
+            'brown': [150, 100, 50],
+            'orange': [255, 150, 50]
+        };
+
+        // Аудио менеджер - точная копия из Python версии
+        class AudioManager {
+            constructor() {
+                this.audioContext = null;
+                this.musicPlaying = false;
+                this.musicBuffer = null;
+                this.musicSource = null;
+                this.gainNode = null;
+                this.volume = 0.3;
+            }
+
+            async init() {
+                try {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.gainNode = this.audioContext.createGain();
+                    this.gainNode.connect(this.audioContext.destination);
+                    this.gainNode.gain.value = this.volume;
+                    
+                    await this.create8bitMusic();
+                    return true;
+                } catch (error) {
+                    console.log("Аудио недоступно");
+                    return false;
+                }
+            }
+
+            create8bitMusic() {
+                return new Promise((resolve) => {
+                    const sampleRate = 22050;
+                    const duration = 10;
+                    
+                    // Создаем простую мелодию как в Python версии
+                    const notes = [
+                        [261.63, 0.3], [329.63, 0.3], [392.00, 0.3], [659.25, 0.3],
+                        [523.25, 0.6], [523.25, 0.3], [440.0, 0.3], [523.25, 0.3],
+                        [659.25, 0.6], [659.25, 0.3], [783.99, 0.3], [880.0, 0.3],
+                        [987.77, 0.6], [783.99, 0.3], [659.25, 0.3], [523.25, 0.6],
+                    ];
+                    
+                    const totalSamples = sampleRate * duration;
+                    const buffer = this.audioContext.createBuffer(1, totalSamples, sampleRate);
+                    const data = buffer.getChannelData(0);
+                    
+                    let sampleIndex = 0;
+                    
+                    // Повторяем мелодию для заполнения всей длительности
+                    while (sampleIndex < totalSamples) {
+                        for (const [freq, noteDuration] of notes) {
+                            if (sampleIndex >= totalSamples) break;
+                            
+                            const noteSamples = Math.floor(sampleRate * noteDuration);
+                            const endSample = Math.min(sampleIndex + noteSamples, totalSamples);
+                            
+                            for (let i = sampleIndex; i < endSample; i++) {
+                                // Квадратная волна для 8-битного звука
+                                const t = (i - sampleIndex) / sampleRate;
+                                const value = Math.sin(2 * Math.PI * freq * t) > 0 ? 0.5 : -0.5;
+                                
+                                // Применяем огибающую для лучшего звучания
+                                const posInNote = (i - sampleIndex) / noteSamples;
+                                let envelope = 1;
+                                if (posInNote < 0.1) envelope = posInNote / 0.1; // атака
+                                else if (posInNote > 0.8) envelope = (1 - posInNote) / 0.2; // затухание
+                                
+                                data[i] = value * envelope * 0.15;
+                            }
+                            
+                            sampleIndex += noteSamples;
+                        }
+                    }
+                    
+                    this.musicBuffer = buffer;
+                    resolve();
+                });
+            }
+
+            playMusic() {
+                if (!this.audioContext || !this.musicBuffer || this.musicPlaying) return;
+                
+                this.musicSource = this.audioContext.createBufferSource();
+                this.musicSource.buffer = this.musicBuffer;
+                this.musicSource.connect(this.gainNode);
+                this.musicSource.loop = true;
+                this.musicSource.start();
+                this.musicPlaying = true;
+            }
+
+            stopMusic() {
+                if (this.musicSource && this.musicPlaying) {
+                    this.musicSource.stop();
+                    this.musicPlaying = false;
+                }
+            }
+
+            toggleMusic() {
+                if (this.musicPlaying) {
+                    this.stopMusic();
+                    return false;
+                } else {
+                    this.playMusic();
+                    return true;
+                }
+            }
+
+            setVolume(vol) {
+                this.volume = Math.max(0, Math.min(1, vol));
+                if (this.gainNode) {
+                    this.gainNode.gain.value = this.volume;
+                }
+            }
+        }
+
+        // Класс танка
+        class Tank {
+            constructor(x, y, color, playerControlled = false) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.direction = 0; // 0: вверх, 1: вправо, 2: вниз, 3: влево
+                this.speed = playerControlled ? 3 : 1.5; // Уменьшена скорость врагов
+                this.reloadTime = 0;
+                this.health = 3;
+                this.playerControlled = playerControlled;
+                this.invincible = 0;
+            }
+
+            move(dx, dy, walls) {
+                const newX = this.x + dx;
+                const newY = this.y + dy;
+
+                if (newX >= 0 && newX <= SCREEN_WIDTH - TANK_SIZE &&
+                    newY >= 0 && newY <= SCREEN_HEIGHT - TANK_SIZE) {
+                    
+                    let collision = false;
+                    const tankRect = { x: newX, y: newY, width: TANK_SIZE, height: TANK_SIZE };
+                    
+                    for (const wall of walls) {
+                        if (this.checkCollision(tankRect, wall.rect)) {
+                            collision = true;
+                            break;
+                        }
+                    }
+                    
+                    if (!collision) {
+                        this.x = newX;
+                        this.y = newY;
+                        
+                        if (dx > 0) this.direction = 1;
+                        else if (dx < 0) this.direction = 3;
+                        else if (dy > 0) this.direction = 2;
+                        else if (dy < 0) this.direction = 0;
+                    }
+                }
+            }
+
+            update(walls) {
+                if (this.reloadTime > 0) this.reloadTime--;
+                if (this.invincible > 0) this.invincible--;
+            }
+
+            shoot() {
+                if (this.reloadTime <= 0) {
+                    this.reloadTime = 20;
+                    
+                    let bulletX, bulletY, dx, dy;
+                    
+                    switch (this.direction) {
+                        case 0: // Вверх
+                            bulletX = this.x + TANK_SIZE / 2 - BULLET_SIZE / 2;
+                            bulletY = this.y - BULLET_SIZE;
+                            dx = 0; dy = -7;
+                            break;
+                        case 1: // Вправо
+                            bulletX = this.x + TANK_SIZE;
+                            bulletY = this.y + TANK_SIZE / 2 - BULLET_SIZE / 2;
+                            dx = 7; dy = 0;
+                            break;
+                        case 2: // Вниз
+                            bulletX = this.x + TANK_SIZE / 2 - BULLET_SIZE / 2;
+                            bulletY = this.y + TANK_SIZE;
+                            dx = 0; dy = 7;
+                            break;
+                        case 3: // Влево
+                            bulletX = this.x - BULLET_SIZE;
+                            bulletY = this.y + TANK_SIZE / 2 - BULLET_SIZE / 2;
+                            dx = -7; dy = 0;
+                            break;
+                    }
+                    
+                    return new Bullet(bulletX, bulletY, dx, dy, this);
+                }
+                return null;
+            }
+
+            checkCollision(rect1, rect2) {
+                return rect1.x < rect2.x + rect2.width &&
+                       rect1.x + rect1.width > rect2.x &&
+                       rect1.y < rect2.y + rect2.height &&
+                       rect1.y + rect1.height > rect2.y;
+            }
+
+            draw(ctx) {
+                if (this.invincible > 0 && Math.floor(this.invincible / 5) % 2 === 0) {
+                    return;
+                }
+
+                // Корпус
+                ctx.fillStyle = `rgb(${this.color.join(',')})`;
+                ctx.fillRect(this.x, this.y, TANK_SIZE, TANK_SIZE);
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x, this.y, TANK_SIZE, TANK_SIZE);
+
+                // Гусеницы
+                ctx.fillStyle = 'black';
+                if (this.direction === 0 || this.direction === 2) {
+                    ctx.fillRect(this.x, this.y, 6, TANK_SIZE);
+                    ctx.fillRect(this.x + TANK_SIZE - 6, this.y, 6, TANK_SIZE);
+                } else {
+                    ctx.fillRect(this.x, this.y, TANK_SIZE, 6);
+                    ctx.fillRect(this.x, this.y + TANK_SIZE - 6, TANK_SIZE, 6);
+                }
+
+                // Дуло
+                ctx.fillStyle = 'rgb(100, 100, 100)';
+                switch (this.direction) {
+                    case 0:
+                        ctx.fillRect(this.x + TANK_SIZE / 2 - 4, this.y - 8, 8, 16);
+                        break;
+                    case 1:
+                        ctx.fillRect(this.x + TANK_SIZE - 8, this.y + TANK_SIZE / 2 - 4, 16, 8);
+                        break;
+                    case 2:
+                        ctx.fillRect(this.x + TANK_SIZE / 2 - 4, this.y + TANK_SIZE - 8, 8, 16);
+                        break;
+                    case 3:
+                        ctx.fillRect(this.x - 8, this.y + TANK_SIZE / 2 - 4, 16, 8);
+                        break;
+                }
+
+                // Люк
+                ctx.fillStyle = 'black';
+                ctx.fillRect(this.x + TANK_SIZE / 4, this.y + TANK_SIZE / 4, 
+                           TANK_SIZE / 2, TANK_SIZE / 2);
+            }
+        }
+
+        // Класс пули
+        class Bullet {
+            constructor(x, y, dx, dy, owner) {
+                this.x = x;
+                this.y = y;
+                this.dx = dx;
+                this.dy = dy;
+                this.owner = owner;
+                this.active = true;
+            }
+
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+                
+                if (this.x < 0 || this.x > SCREEN_WIDTH || 
+                    this.y < 0 || this.y > SCREEN_HEIGHT) {
+                    this.active = false;
+                }
+            }
+
+            draw(ctx) {
+                if (!this.active) return;
+                
+                ctx.fillStyle = 'rgb(220, 220, 50)';
+                ctx.fillRect(this.x, this.y, BULLET_SIZE, BULLET_SIZE);
+                ctx.fillStyle = 'rgb(255, 150, 50)';
+                ctx.fillRect(this.x + 2, this.y + 2, BULLET_SIZE - 4, BULLET_SIZE - 4);
+            }
+        }
+
+        // Класс стены
+        class Wall {
+            constructor(x, y, breakable = true) {
+                this.x = x;
+                this.y = y;
+                this.breakable = breakable;
+                this.rect = { x, y, width: TILE_SIZE, height: TILE_SIZE };
+            }
+
+            draw(ctx) {
+                if (this.breakable) {
+                    // Кирпичная стена
+                    ctx.fillStyle = 'rgb(150, 100, 50)';
+                    ctx.fillRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeStyle = 'black';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+                    
+                    // Кирпичный узор
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + TILE_SIZE / 3);
+                    ctx.lineTo(this.x + TILE_SIZE, this.y + TILE_SIZE / 3);
+                    ctx.moveTo(this.x, this.y + 2 * TILE_SIZE / 3);
+                    ctx.lineTo(this.x + TILE_SIZE, this.y + 2 * TILE_SIZE / 3);
+                    ctx.moveTo(this.x + TILE_SIZE / 3, this.y);
+                    ctx.lineTo(this.x + TILE_SIZE / 3, this.y + TILE_SIZE);
+                    ctx.moveTo(this.x + 2 * TILE_SIZE / 3, this.y);
+                    ctx.lineTo(this.x + 2 * TILE_SIZE / 3, this.y + TILE_SIZE);
+                    ctx.stroke();
+                } else {
+                    // Стальная стена
+                    ctx.fillStyle = 'rgb(100, 100, 100)';
+                    ctx.fillRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeStyle = 'black';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+                    
+                    // Узор
+                    ctx.fillStyle = 'rgb(30, 100, 30)';
+                    for (let i = 0; i < TILE_SIZE; i += 8) {
+                        for (let j = 0; j < TILE_SIZE; j += 8) {
+                            ctx.fillRect(this.x + i, this.y + j, 4, 4);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Класс вражеского танка
+        class EnemyTank extends Tank {
+            constructor(x, y, level = 1) {
+                super(x, y, [180, 50, 50], false);
+                this.moveTimer = 0;
+                this.shootTimer = Math.floor(Math.random() * 40) + 20;
+                this.direction = Math.floor(Math.random() * 4);
+                this.health = Math.min(2 + Math.floor(level / 2), 5);
+                this.speed = 1.2 + level * 0.2; // Уменьшена скорость врагов
+                this.level = level;
+            }
+
+            aiUpdate(player, walls, bullets) {
+                this.moveTimer--;
+                this.shootTimer--;
+                
+                if (this.moveTimer <= 0) {
+                    if (Math.random() < 0.3) {
+                        const dx = player.x - this.x;
+                        const dy = player.y - this.y;
+                        
+                        if (Math.abs(dx) > Math.abs(dy)) {
+                            this.direction = dx > 0 ? 1 : 3;
+                        } else {
+                            this.direction = dy > 0 ? 2 : 0;
+                        }
+                    } else {
+                        this.direction = Math.floor(Math.random() * 4);
+                    }
+                    this.moveTimer = Math.floor(Math.random() * 30) + 20;
+                }
+                
+                let dx = 0, dy = 0;
+                switch (this.direction) {
+                    case 0: dy = -this.speed; break;
+                    case 1: dx = this.speed; break;
+                    case 2: dy = this.speed; break;
+                    case 3: dx = -this.speed; break;
+                }
+                
+                this.move(dx, dy, walls);
+                
+                if (this.shootTimer <= 0) {
+                    this.shootTimer = Math.floor(Math.random() * 40) + 40;
+                    return this.shoot();
+                }
+                return null;
+            }
+        }
+
+        // Класс бонуса
+        class PowerUp {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.rect = { x, y, width: TILE_SIZE, height: TILE_SIZE };
+                this.active = true;
+            }
+
+            draw(ctx) {
+                if (!this.active) return;
+                
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                
+                switch (this.type) {
+                    case 'health':
+                        // Сердечко
+                        ctx.fillStyle = 'rgb(180, 50, 50)';
+                        ctx.beginPath();
+                        ctx.moveTo(this.x + TILE_SIZE / 2, this.y + 5);
+                        ctx.bezierCurveTo(
+                            this.x + TILE_SIZE / 2, this.y,
+                            this.x + 5, this.y,
+                            this.x + 5, this.y + TILE_SIZE / 3
+                        );
+                        ctx.bezierCurveTo(
+                            this.x + 5, this.y + 2 * TILE_SIZE / 3,
+                            this.x + TILE_SIZE / 2, this.y + TILE_SIZE - 5,
+                            this.x + TILE_SIZE / 2, this.y + TILE_SIZE - 5
+                        );
+                        ctx.bezierCurveTo(
+                            this.x + TILE_SIZE / 2, this.y + TILE_SIZE - 5,
+                            this.x + TILE_SIZE - 5, this.y + 2 * TILE_SIZE / 3,
+                            this.x + TILE_SIZE - 5, this.y + TILE_SIZE / 3
+                        );
+                        ctx.bezierCurveTo(
+                            this.x + TILE_SIZE - 5, this.y,
+                            this.x + TILE_SIZE / 2, this.y,
+                            this.x + TILE_SIZE / 2, this.y + 5
+                        );
+                        ctx.fill();
+                        break;
+                        
+                    case 'speed':
+                        // Молния
+                        ctx.fillStyle = 'rgb(220, 220, 50)';
+                        ctx.beginPath();
+                        ctx.moveTo(this.x + TILE_SIZE / 4, this.y + TILE_SIZE);
+                        ctx.lineTo(this.x + TILE_SIZE / 2, this.y + TILE_SIZE / 2);
+                        ctx.lineTo(this.x + TILE_SIZE / 4, this.y + TILE_SIZE / 2);
+                        ctx.lineTo(this.x + 3 * TILE_SIZE / 4, this.y);
+                        ctx.lineTo(this.x + TILE_SIZE / 2, this.y + TILE_SIZE / 2);
+                        ctx.lineTo(this.x + 3 * TILE_SIZE / 4, this.y + TILE_SIZE / 2);
+                        ctx.closePath();
+                        ctx.fill();
+                        break;
+                        
+                    case 'power':
+                        // Звезда
+                        ctx.fillStyle = 'rgb(50, 100, 200)';
+                        ctx.fillRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = 'white';
+                        ctx.fillRect(this.x + 4, this.y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+                        break;
+                }
+                
+                ctx.strokeRect(this.x, this.y, TILE_SIZE, TILE_SIZE);
+            }
+        }
+
+        // Основной класс игры
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = new AudioManager();
+                this.keys = {};
+                this.isPaused = false;
+                this.lastTime = 0;
+                
+                this.resetGame();
+                this.initControls();
+                this.initAudio();
+                this.gameLoop();
+            }
+
+            async initAudio() {
+                const success = await this.audio.init();
+                if (success) {
+                    this.audio.playMusic();
+                    document.getElementById('musicBtn').classList.add('active');
+                }
+            }
+
+            initControls() {
+                // Кнопки
+                document.getElementById('musicBtn').addEventListener('click', () => {
+                    const playing = this.audio.toggleMusic();
+                    document.getElementById('musicBtn').textContent = `Музыка: ${playing ? 'ВКЛ' : 'ВЫКЛ'}`;
+                    document.getElementById('musicBtn').classList.toggle('active', playing);
+                });
+
+                document.getElementById('pauseBtn').addEventListener('click', () => {
+                    this.isPaused = !this.isPaused;
+                    document.getElementById('pauseBtn').textContent = this.isPaused ? 'Продолжить' : 'Пауза';
+                    document.getElementById('pauseBtn').classList.toggle('active', !this.isPaused);
+                });
+
+                document.getElementById('restartGameBtn').addEventListener('click', () => {
+                    this.resetGame();
+                });
+
+                document.getElementById('restartBtn').addEventListener('click', () => {
+                    this.resetGame();
+                    document.getElementById('gameOverScreen').style.display = 'none';
+                });
+
+                // Клавиатура - ИСПРАВЛЕНО: пробел теперь только для выстрела
+                document.addEventListener('keydown', (e) => {
+                    const key = e.key.toLowerCase();
+                    this.keys[key] = true;
+                    
+                    // Пробел - только выстрел, не пауза
+                    if (key === ' ') {
+                        e.preventDefault(); // Предотвращаем прокрутку страницы
+                    }
+                    
+                    if (key === 'r') {
+                        this.resetGame();
+                        if (document.getElementById('gameOverScreen').style.display === 'block') {
+                            document.getElementById('gameOverScreen').style.display = 'none';
+                        }
+                    }
+                    
+                    if (key === 'm') {
+                        const playing = this.audio.toggleMusic();
+                        document.getElementById('musicBtn').textContent = `Музыка: ${playing ? 'ВКЛ' : 'ВЫКЛ'}`;
+                        document.getElementById('musicBtn').classList.toggle('active', playing);
+                    }
+                    
+                    // Пауза только по клавише P
+                    if (key === 'p') {
+                        this.isPaused = !this.isPaused;
+                        document.getElementById('pauseBtn').textContent = this.isPaused ? 'Продолжить' : 'Пауза';
+                        document.getElementById('pauseBtn').classList.toggle('active', !this.isPaused);
+                    }
+                    
+                    if (key === '+' || key === '=') {
+                        this.audio.setVolume(Math.min(this.audio.volume + 0.1, 1));
+                    }
+                    
+                    if (key === '-' || key === '_') {
+                        this.audio.setVolume(Math.max(this.audio.volume - 0.1, 0));
+                    }
+                });
+
+                document.addEventListener('keyup', (e) => {
+                    const key = e.key.toLowerCase();
+                    this.keys[key] = false;
+                    
+                    // Убираем флаг выстрела при отпускании пробела
+                    if (key === ' ') {
+                        this.keys['_fired'] = false;
+                    }
+                });
+            }
+
+            resetGame() {
+                this.player = new Tank(SCREEN_WIDTH / 4, SCREEN_HEIGHT / 2, [50, 180, 50], true);
+                this.player.invincible = 60;
+                
+                this.enemies = [];
+                this.bullets = [];
+                this.walls = [];
+                this.powerups = [];
+                
+                this.score = 0;
+                this.lives = 5;
+                this.level = 1;
+                this.gameOver = false;
+                this.win = false;
+                
+                this.createLevel();
+                this.spawnEnemies();
+                this.updateUI();
+            }
+
+            createLevel() {
+                this.walls = [];
+                this.powerups = [];
+                
+                // Границы
+                for (let x = 0; x < SCREEN_WIDTH; x += TILE_SIZE) {
+                    this.walls.push(new Wall(x, 0, false));
+                    this.walls.push(new Wall(x, SCREEN_HEIGHT - TILE_SIZE, false));
+                }
+                
+                for (let y = 0; y < SCREEN_HEIGHT; y += TILE_SIZE) {
+                    this.walls.push(new Wall(0, y, false));
+                    this.walls.push(new Wall(SCREEN_WIDTH - TILE_SIZE, y, false));
+                }
+                
+                // Случайные стены
+                for (let i = 0; i < 25; i++) {
+                    const x = Math.floor(Math.random() * (SCREEN_WIDTH / TILE_SIZE - 4)) * TILE_SIZE + TILE_SIZE * 2;
+                    const y = Math.floor(Math.random() * (SCREEN_HEIGHT / TILE_SIZE - 4)) * TILE_SIZE + TILE_SIZE * 2;
+                    
+                    if (Math.abs(x - this.player.x) > TILE_SIZE * 4 || 
+                        Math.abs(y - this.player.y) > TILE_SIZE * 4) {
+                        this.walls.push(new Wall(x, y, Math.random() > 0.5));
+                    }
+                }
+                
+                // Бонусы
+                for (let i = 0; i < 3; i++) {
+                    const x = Math.floor(Math.random() * (SCREEN_WIDTH / TILE_SIZE - 4)) * TILE_SIZE + TILE_SIZE * 2;
+                    const y = Math.floor(Math.random() * (SCREEN_HEIGHT / TILE_SIZE - 4)) * TILE_SIZE + TILE_SIZE * 2;
+                    const types = ['health', 'speed', 'power'];
+                    this.powerups.push(new PowerUp(x, y, types[Math.floor(Math.random() * types.length)]));
+                }
+            }
+
+            spawnEnemies() {
+                const positions = [
+                    [SCREEN_WIDTH - 150, 80],
+                    [SCREEN_WIDTH - 150, SCREEN_HEIGHT - 150],
+                    [80, SCREEN_HEIGHT - 150],
+                    [SCREEN_WIDTH / 2, 80],
+                    [80, 80],
+                    [SCREEN_WIDTH - 150, SCREEN_HEIGHT / 2],
+                    [SCREEN_WIDTH / 2, SCREEN_HEIGHT - 150],
+                    [80, SCREEN_HEIGHT / 2]
+                ];
+                
+                const numEnemies = Math.min(4 + (this.level - 1) * 2, positions.length);
+                
+                for (let i = 0; i < numEnemies; i++) {
+                    const [x, y] = positions[i];
+                    this.enemies.push(new EnemyTank(x, y, this.level));
+                }
+            }
+
+            handleCollisions() {
+                // Пули со стенами
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const bullet = this.bullets[i];
+                    if (!bullet.active) {
+                        this.bullets.splice(i, 1);
+                        continue;
+                    }
+                    
+                    for (let j = this.walls.length - 1; j >= 0; j--) {
+                        const wall = this.walls[j];
+                        const bulletRect = { x: bullet.x, y: bullet.y, width: BULLET_SIZE, height: BULLET_SIZE };
+                        
+                        if (this.checkCollision(bulletRect, wall.rect)) {
+                            bullet.active = false;
+                            if (wall.breakable) {
+                                this.walls.splice(j, 1);
+                                if (bullet.owner.playerControlled) {
+                                    this.score += 10;
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+                
+                // Пули игрока с врагами
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const bullet = this.bullets[i];
+                    if (!bullet.active || !bullet.owner.playerControlled) continue;
+                    
+                    for (let j = this.enemies.length - 1; j >= 0; j--) {
+                        const enemy = this.enemies[j];
+                        const bulletRect = { x: bullet.x, y: bullet.y, width: BULLET_SIZE, height: BULLET_SIZE };
+                        const enemyRect = { x: enemy.x, y: enemy.y, width: TANK_SIZE, height: TANK_SIZE };
+                        
+                        if (this.checkCollision(bulletRect, enemyRect)) {
+                            bullet.active = false;
+                            enemy.health--;
+                            
+                            if (enemy.health <= 0) {
+                                this.enemies.splice(j, 1);
+                                this.score += 100;
+                                
+                                if (Math.random() < 0.3) {
+                                    const types = ['health', 'speed', 'power'];
+                                    this.powerups.push(new PowerUp(enemy.x, enemy.y, 
+                                        types[Math.floor(Math.random() * types.length)]));
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+                
+                // Пули врагов с игроком
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const bullet = this.bullets[i];
+                    if (!bullet.active || bullet.owner.playerControlled || this.player.invincible > 0) continue;
+                    
+                    const bulletRect = { x: bullet.x, y: bullet.y, width: BULLET_SIZE, height: BULLET_SIZE };
+                    const playerRect = { x: this.player.x, y: this.player.y, width: TANK_SIZE, height: TANK_SIZE };
+                    
+                    if (this.checkCollision(bulletRect, playerRect)) {
+                        bullet.active = false;
+                        this.player.health--;
+                        this.player.invincible = 60;
+                        
+                        if (this.player.health <= 0) {
+                            this.gameOver = true;
+                            this.showGameOver(false);
+                        }
+                    }
+                }
+                
+                // Игрок с бонусами
+                const playerRect = { x: this.player.x, y: this.player.y, width: TANK_SIZE, height: TANK_SIZE };
+                for (let i = this.powerups.length - 1; i >= 0; i--) {
+                    const powerup = this.powerups[i];
+                    if (!powerup.active) continue;
+                    
+                    if (this.checkCollision(playerRect, powerup.rect)) {
+                        powerup.active = false;
+                        this.score += 50;
+                        
+                        switch (powerup.type) {
+                            case 'health':
+                                this.player.health = Math.min(this.player.health + 1, 5);
+                                break;
+                            case 'speed':
+                                this.player.speed = Math.min(this.player.speed + 0.5, 5);
+                                break;
+                            case 'power':
+                                this.player.reloadTime = Math.max(5, this.player.reloadTime - 5);
+                                break;
+                        }
+                        
+                        this.powerups.splice(i, 1);
+                    }
+                }
+            }
+
+            checkCollision(rect1, rect2) {
+                return rect1.x < rect2.x + rect2.width &&
+                       rect1.x + rect1.width > rect2.x &&
+                       rect1.y < rect2.y + rect2.height &&
+                       rect1.y + rect1.height > rect2.y;
+            }
+
+            update() {
+                if (this.isPaused || this.gameOver || this.win) return;
+                
+                // Управление игроком
+                let dx = 0, dy = 0;
+                if (this.keys['arrowleft'] || this.keys['a']) dx = -this.player.speed;
+                if (this.keys['arrowright'] || this.keys['d']) dx = this.player.speed;
+                if (this.keys['arrowup'] || this.keys['w']) dy = -this.player.speed;
+                if (this.keys['arrowdown'] || this.keys['s']) dy = this.player.speed;
+                
+                this.player.move(dx, dy, this.walls);
+                this.player.update(this.walls);
+                
+                // Стрельба игрока по пробелу - ИСПРАВЛЕНО
+                if (this.keys[' '] && !this.keys['_fired']) {
+                    const bullet = this.player.shoot();
+                    if (bullet) {
+                        this.bullets.push(bullet);
+                        this.keys['_fired'] = true;
+                    }
+                }
+                
+                // Враги
+                for (const enemy of this.enemies) {
+                    const bullet = enemy.aiUpdate(this.player, this.walls, this.bullets);
+                    if (bullet) {
+                        this.bullets.push(bullet);
+                    }
+                    enemy.update(this.walls);
+                }
+                
+                // Пули
+                for (const bullet of this.bullets) {
+                    bullet.update();
+                }
+                
+                // Обработка столкновений
+                this.handleCollisions();
+                
+                // Проверка уровня
+                if (this.enemies.length === 0) {
+                    this.level++;
+                    if (this.level > 5) {
+                        this.win = true;
+                        this.showGameOver(true);
+                    } else {
+                        this.createLevel();
+                        this.spawnEnemies();
+                        this.player.invincible = 60;
+                        
+                        if (this.level % 2 === 1) {
+                            this.player.health = Math.min(this.player.health + 1, 5);
+                        }
+                    }
+                }
+                
+                this.updateUI();
+            }
+
+            updateUI() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('lives').textContent = this.player.health;
+                document.getElementById('level').textContent = `${this.level}/5`;
+                document.getElementById('enemies').textContent = this.enemies.length;
+            }
+
+            showGameOver(isWin) {
+                const screen = document.getElementById('gameOverScreen');
+                const title = document.getElementById('gameOverTitle');
+                const message = document.getElementById('gameOverMessage');
+                
+                if (isWin) {
+                    title.textContent = 'ПОБЕДА!';
+                    message.textContent = `Вы прошли все уровни! Финальный счет: ${this.score}`;
+                } else {
+                    title.textContent = 'GAME OVER';
+                    message.textContent = `Игра окончена. Ваш счет: ${this.score}`;
+                }
+                
+                screen.style.display = 'block';
+            }
+
+            draw() {
+                // Очистка
+                this.ctx.fillStyle = '#0f3460';
+                this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+                
+                // Фон
+                this.drawBackground();
+                
+                // Стены
+                for (const wall of this.walls) {
+                    wall.draw(this.ctx);
+                }
+                
+                // Бонусы
+                for (const powerup of this.powerups) {
+                    powerup.draw(this.ctx);
+                }
+                
+                // Пули
+                for (const bullet of this.bullets) {
+                    bullet.draw(this.ctx);
+                }
+                
+                // Враги
+                for (const enemy of this.enemies) {
+                    enemy.draw(this.ctx);
+                }
+                
+                // Игрок
+                this.player.draw(this.ctx);
+                
+                // Интерфейс поверх
+                this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                this.ctx.fillRect(10, 10, 120, 60);
+                
+                this.ctx.fillStyle = 'white';
+                this.ctx.font = '16px Courier New';
+                this.ctx.fillText(`Очки: ${this.score}`, 20, 30);
+                this.ctx.fillText(`Уровень: ${this.level}`, 20, 50);
+                this.ctx.fillText(`Жизни: ${this.player.health}`, 20, 70);
+                
+                // Пауза
+                if (this.isPaused) {
+                    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    this.ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+                    
+                    this.ctx.fillStyle = 'white';
+                    this.ctx.font = 'bold 48px Courier New';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText('ПАУЗА', SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
+                }
+            }
+
+            drawBackground() {
+                // Звезды
+                this.ctx.fillStyle = 'white';
+                for (let i = 0; i < 50; i++) {
+                    const x = (Date.now() / 10000 + i * 0.1) % SCREEN_WIDTH;
+                    const y = (i * 7.3) % SCREEN_HEIGHT;
+                    const size = (Math.sin(Date.now() / 1000 + i) + 1) * 0.5 + 0.5;
+                    this.ctx.fillRect(x, y, size, size);
+                }
+            }
+
+            gameLoop(timestamp) {
+                const deltaTime = timestamp - this.lastTime;
+                this.lastTime = timestamp;
+                
+                if (deltaTime > 1000 / FPS) {
+                    this.update();
+                    this.draw();
+                }
+                
+                requestAnimationFrame((t) => this.gameLoop(t));
+            }
+        }
+
+        // Запуск игры
+        window.addEventListener('load', () => {
+            new Game();
+        });
+    </script>
+</body>
+</html>
